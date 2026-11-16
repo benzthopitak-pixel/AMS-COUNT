@@ -54,8 +54,16 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/ams-count.jks"
           echo "AMS_KEYSTORE_FILE=$RUNNER_TEMP/ams-count.jks" >> "$GITHUB_ENV"
 
+      # version.txt = "<major.minor> <first run number of that version>" → e.g. "1.2 52": run 52 = 1.2.0, run 53 = 1.2.1 …
+      - name: Work out version
+        run: |
+          read MM BASE < version.txt
+          PATCH=$(( ${{ github.run_number }} - BASE )); [ "$PATCH" -lt 0 ] && PATCH=0
+          echo "AMS_VERSION=$MM.$PATCH" >> "$GITHUB_ENV"
+          echo "Version $MM.$PATCH"
+
       - name: Stamp version
-        run: echo "window.AMS_BUILD = '1.0.${{ github.run_number }}'; window.AMS_BUILT = '$(TZ=Asia/Bangkok date +'%d/%m/%Y %H:%M')';" > web/build.js
+        run: echo "window.AMS_BUILD = '${AMS_VERSION}'; window.AMS_BUILT = '$(TZ=Asia/Bangkok date +'%d/%m/%Y %H:%M')';" > web/build.js
 
       - name: Build APK
         env:
@@ -70,7 +78,7 @@ jobs:
           mkdir -p _site/download
           cp -r web/. _site/
           cp android/app/build/outputs/apk/release/app-release.apk _site/download/ams-count.apk
-          echo "{\"version\":\"1.0.${{ github.run_number }}\",\"date\":\"$(TZ=Asia/Bangkok date +'%d/%m/%Y %H:%M')\"}" > _site/download/version.json
+          echo "{\"version\":\"${AMS_VERSION}\",\"date\":\"$(TZ=Asia/Bangkok date +'%d/%m/%Y %H:%M')\"}" > _site/download/version.json
           touch _site/.nojekyll
           # list of the app's screen files + checksums → the scanner app downloads a newer set by itself
           python3 - "${{ github.run_number }}" "$(cat android/shell-version.txt)" <<'PY'
@@ -91,7 +99,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ams-count-apk-1.0.${{ github.run_number }}
+          name: ams-count-apk-${{ env.AMS_VERSION }}
           path: _site/download/ams-count.apk
 
       # ชุดไฟล์สำหรับวางใน ip-one-tools/assetsync/ : download/ (apk, version.json, web-manifest.json) + build.js ที่ประทับเวอร์ชันแล้ว
